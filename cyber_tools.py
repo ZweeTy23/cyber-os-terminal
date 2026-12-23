@@ -443,6 +443,28 @@ def parse_port_spec(spec: str) -> List[int]:
     return sorted(ports)
 
 
+def positive_int(text: str) -> int:
+    """argparse type for options that need an integer >= 1."""
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid integer: '{text}'")
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+    return value
+
+
+def positive_float(text: str) -> float:
+    """argparse type for options that need a number > 0."""
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid number: '{text}'")
+    if not value > 0:
+        raise argparse.ArgumentTypeError(f"must be greater than 0, got {text}")
+    return value
+
+
 def probe_port(host: str, port: int, timeout: float = 0.4) -> Tuple[int, bool, str]:
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -465,7 +487,7 @@ def probe_port(host: str, port: int, timeout: float = 0.4) -> Tuple[int, bool, s
         return port, False, ""
 
 
-def tool_port_scanner(target: str, port_spec: str = "common", timeout: float = 0.4):
+def tool_port_scanner(target: str, port_spec: str = "common", timeout: float = 0.4, workers: int = 64):
     print_header(
         "CYBER-PORT // MULTI-THREADED TCP, PROCESS & BANNER SCANNER",
         f"Target Node: {target}  │  Port Spec: {port_spec}",
@@ -488,7 +510,7 @@ def tool_port_scanner(target: str, port_spec: str = "common", timeout: float = 0
     t0 = time.time()
     open_ports: List[Tuple[int, str]] = []
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=64) as executor:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as executor:
         futures = [executor.submit(probe_port, ip, p, timeout) for p in ports]
         for fut in concurrent.futures.as_completed(futures):
             port, is_open, banner = fut.result()
@@ -1553,6 +1575,8 @@ def main():
     parser.add_argument("--menu", action="store_true", help="Launch interactive Cyber-Deck menu")
     parser.add_argument("--ports", metavar="TARGET", help="Multi-threaded TCP port, process & banner scanner")
     parser.add_argument("--range", default="common", help="Port range for --ports (e.g. 'common', '1-1024', '22,80,443')")
+    parser.add_argument("--workers", type=positive_int, default=64, metavar="N", help="Concurrent probes for --ports (default: 64)")
+    parser.add_argument("--timeout", type=positive_float, default=0.4, metavar="SECONDS", help="Connect timeout per port for --ports (default: 0.4)")
     parser.add_argument("--kill-port", type=int, metavar="PORT", help="Find and terminate process listening on PORT")
     parser.add_argument("--force", action="store_true", help="Force kill (SIGKILL / /F) when using --kill-port")
     parser.add_argument("--jobs", action="store_true", help="Scan live thread counts, active processes & scheduled cron/system jobs")
@@ -1572,7 +1596,7 @@ def main():
     args = parser.parse_args()
 
     if args.ports:
-        tool_port_scanner(args.ports, args.range)
+        tool_port_scanner(args.ports, args.range, timeout=args.timeout, workers=args.workers)
     elif args.kill_port is not None:
         tool_kill_port(args.kill_port, force=args.force)
     elif args.jobs:

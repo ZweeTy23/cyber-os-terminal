@@ -131,6 +131,7 @@ cyber-ports 127.0.0.1 1-1024                  # first 1024 ports
 cyber-ports 192.168.1.10 22,80,443            # three specific ports on a LAN box
 cyber-ports localhost 3000-3010,5173,8000     # find which dev servers are running
 python3 cyber_tools.py --ports scanme.nmap.org --range 22,80   # Nmap's public test host
+python3 cyber_tools.py --ports 192.168.1.1 --workers 16 --timeout 1.5   # slower network: fewer probes, longer connect timeout
 ```
 
 ```powershell
