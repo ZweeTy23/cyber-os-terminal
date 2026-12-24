@@ -27,7 +27,8 @@ class PortScannerOptionsTest(unittest.TestCase):
         scanner.assert_called_once_with("127.0.0.1", "common", timeout=1.5, workers=8)
 
     def test_invalid_values_are_rejected(self):
-        for flag, value in (("--workers", "0"), ("--workers", "x"), ("--timeout", "0"), ("--timeout", "-1")):
+        for flag, value in (("--workers", "0"), ("--workers", "x"), ("--timeout", "0"), ("--timeout", "-1"),
+                            ("--workers", "100000"), ("--timeout", "inf"), ("--timeout", "1e300")):
             with self.subTest(flag=flag, value=value):
                 with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                     self._run("--ports", "127.0.0.1", flag, value)

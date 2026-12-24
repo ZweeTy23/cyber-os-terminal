@@ -443,25 +443,29 @@ def parse_port_spec(spec: str) -> List[int]:
     return sorted(ports)
 
 
+MAX_WORKERS = 512
+MAX_TIMEOUT = 30.0
+
+
 def positive_int(text: str) -> int:
-    """argparse type for options that need an integer >= 1."""
+    """argparse type for a worker count in 1..MAX_WORKERS."""
     try:
         value = int(text)
     except ValueError:
         raise argparse.ArgumentTypeError(f"invalid integer: '{text}'")
-    if value < 1:
-        raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+    if not 1 <= value <= MAX_WORKERS:
+        raise argparse.ArgumentTypeError(f"must be between 1 and {MAX_WORKERS}, got {value}")
     return value
 
 
 def positive_float(text: str) -> float:
-    """argparse type for options that need a number > 0."""
+    """argparse type for a timeout in seconds, 0 < value <= MAX_TIMEOUT."""
     try:
         value = float(text)
     except ValueError:
         raise argparse.ArgumentTypeError(f"invalid number: '{text}'")
-    if not value > 0:
-        raise argparse.ArgumentTypeError(f"must be greater than 0, got {text}")
+    if not 0 < value <= MAX_TIMEOUT:
+        raise argparse.ArgumentTypeError(f"must be greater than 0 and at most {MAX_TIMEOUT:g}, got {text}")
     return value
 
 
@@ -1575,8 +1579,8 @@ def main():
     parser.add_argument("--menu", action="store_true", help="Launch interactive Cyber-Deck menu")
     parser.add_argument("--ports", metavar="TARGET", help="Multi-threaded TCP port, process & banner scanner")
     parser.add_argument("--range", default="common", help="Port range for --ports (e.g. 'common', '1-1024', '22,80,443')")
-    parser.add_argument("--workers", type=positive_int, default=64, metavar="N", help="Concurrent probes for --ports (default: 64)")
-    parser.add_argument("--timeout", type=positive_float, default=0.4, metavar="SECONDS", help="Connect timeout per port for --ports (default: 0.4)")
+    parser.add_argument("--workers", type=positive_int, default=64, metavar="N", help="Concurrent probes for --ports, 1-512 (default: 64)")
+    parser.add_argument("--timeout", type=positive_float, default=0.4, metavar="SECONDS", help="Connect timeout per port for --ports, in seconds, max 30 (default: 0.4)")
     parser.add_argument("--kill-port", type=int, metavar="PORT", help="Find and terminate process listening on PORT")
     parser.add_argument("--force", action="store_true", help="Force kill (SIGKILL / /F) when using --kill-port")
     parser.add_argument("--jobs", action="store_true", help="Scan live thread counts, active processes & scheduled cron/system jobs")
