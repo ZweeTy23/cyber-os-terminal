@@ -82,3 +82,12 @@ class PortScannerErrorsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_socket_error_text_falls_back_when_strerror_unknown(monkeypatch):
+    import errno
+    import cyber_tools
+
+    monkeypatch.setattr(cyber_tools.os, "name", "posix")
+    monkeypatch.setattr(cyber_tools.os, "strerror", lambda code: "Unknown error 99999")
+    assert cyber_tools._socket_error_text(99999) == "error 99999"

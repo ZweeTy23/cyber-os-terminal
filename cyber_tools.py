@@ -482,11 +482,26 @@ _CLOSED_PORT_ERRNOS = frozenset(
         "ECONNREFUSED", "ETIMEDOUT", "EAGAIN", "EWOULDBLOCK", "ECONNRESET", "ECONNABORTED",
     ) if hasattr(errno, name)
 )
+_RESOURCE_ERRNOS = frozenset(
+    getattr(errno, name) for name in ("EMFILE", "ENFILE", "ENOBUFS", "ENOMEM", "WSAEMFILE") if hasattr(errno, name)
+)
 # Errors that mean the target network cannot be reached at all.
-_RESOURCE_ERRNOS = frozenset(getattr(errno, name) for name in ("EMFILE", "ENFILE", "ENOBUFS", "ENOMEM") if hasattr(errno, name))
 _NETWORK_ERRNOS = frozenset(
     getattr(errno, name) for name in ("ENETUNREACH", "EHOSTUNREACH", "ENETDOWN") if hasattr(errno, name)
 )
+
+
+def _socket_error_text(code: int) -> str:
+    """Readable text for a socket error code, also for WinSock codes on Windows."""
+    if os.name == "nt" and code >= 10000:
+        try:
+            return ctypes.FormatError(code).strip().rstrip(".")
+        except Exception:
+            pass
+    text = os.strerror(code)
+    if text.startswith("Unknown error"):
+        return errno.errorcode.get(code, f"error {code}")
+    return text
 
 
 def probe_port_detail(host: str, port: int, timeout: float = 0.4) -> Tuple[int, bool, str, Optional[int]]:
@@ -567,13 +582,16 @@ def tool_port_scanner(target: str, port_spec: str = "common", timeout: float = 0
     if failed == len(ports) and len(probe_errors) == 1:
         code = next(iter(probe_errors))
         if code in _NETWORK_ERRNOS:
-            print(f"  {RED}\u2716 {os.strerror(code)}: no port of {target} could be tested ({elapsed:.2f}s).{RESET}\n")
+            print(truncate_visible(
+                f"  {RED}\u2716 {_socket_error_text(code)}: no port of {target} could be tested ({elapsed:.2f}s).{RESET}",
+                BOX_INNER_WIDTH,
+            ) + "\n")
             return
     if failed:
         code = max(probe_errors, key=probe_errors.get)
         hint = " Try fewer --workers." if code in _RESOURCE_ERRNOS else ""
         print(truncate_visible(
-            f"  {YELLOW}\u26a0 {plural(failed, 'port')} could not be probed ({os.strerror(code)}).{hint}{RESET}", BOX_INNER_WIDTH
+            f"  {YELLOW}\u26a0 {plural(failed, 'port')} could not be probed ({_socket_error_text(code)}).{hint}{RESET}", BOX_INNER_WIDTH
         ))
     tested = len(ports) - failed
 
